@@ -584,11 +584,18 @@ class Program
                         commentText += "\n\n<br>\n\n";
                     }
                   
-                    var crossOutTask = gitHubApi?.CrossOutAllOfMyComments(prNumber.Value);
-
                     var anyComments = true;
-                    if (crossOutTask != null)
-                        anyComments = await crossOutTask;
+                    if (gitHubApi != null)
+                    {
+                        try
+                        {
+                            anyComments = await gitHubApi.CrossOutAllOfMyComments(prNumber.Value);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Could not cross out old comments");
+                        }
+                    }
 
                     var mergeTimeText = string.Empty;
                     if (!anyComments && stats != null)
@@ -690,11 +697,18 @@ class Program
                             needsText = hiddenText;
                     }
 
-                    var commentTask = gitHubApi?.AddComment(prNumber.Value,
-                        commentText + mergeTimeText + "\n\n" + buildsMd + previewText + needsText + "\n##### " + links);
-
-                    if (commentTask != null)
-                        await commentTask;
+                    if (gitHubApi != null)
+                    {
+                        try
+                        {
+                            await gitHubApi.AddComment(prNumber.Value,
+                                commentText + mergeTimeText + "\n\n" + buildsMd + previewText + needsText + "\n##### " + links);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Could not post build comment");
+                        }
+                    }
 
                     var hookTitle = $"PR #{prNumber}";
                     var buildInfo = string.Empty;
@@ -703,9 +717,16 @@ class Program
                     {
                         hookTitle += " created";
 
-                        var (_, prBody) = await gitHubApi!.GetPullRequestInfo(prNumber.Value);
-                        if (!string.IsNullOrEmpty(prBody))
-                            buildInfo += $"```\n{prBody}\n```\n";
+                        try
+                        {
+                            var (_, prBody) = await gitHubApi!.GetPullRequestInfo(prNumber.Value);
+                            if (!string.IsNullOrEmpty(prBody))
+                                buildInfo += $"```\n{prBody}\n```\n";
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Could not get PR body");
+                        }
                     }
                     else
                     {
@@ -729,11 +750,27 @@ class Program
                     await webservices.RegisterMessageId(prNumber.Value, id);
 
                     if (gitHubApi != null)
-                        await gitHubApi.SetPrLabels(prNumber.Value, prLabels);
+                    {
+                        try
+                        {
+                            await gitHubApi.SetPrLabels(prNumber.Value, prLabels);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Could not set PR labels");
+                        }
+                    }
 
                     if (prLabels.HasFlag(GitHubApi.PrLabel.NewPlugin) && gitHubApi != null)
                     {
-                        await DoPacRoundRobinAssign(gitHubApi, prNumber.Value);
+                        try
+                        {
+                            await DoPacRoundRobinAssign(gitHubApi, prNumber.Value);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning(ex, "Could not assign PR");
+                        }
                     }
                 }
 
